@@ -1,4 +1,3 @@
-```markdown
 ---
 name: safe-skill-router
 description: >
@@ -664,4 +663,3 @@ Expected task benefit > context cost + security risk
 Prefer:
 
 **minimal context, minimal privileges, minimal execution, maximum relevance.**
-```
