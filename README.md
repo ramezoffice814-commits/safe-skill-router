@@ -1,419 +1,181 @@
 ```markdown
----
-name: safe-skill-router
-description: >
-  Security-first skill router that selects the smallest useful set of installed
-  skills for the current task while minimizing context usage and avoiding
-  automatic execution or installation of untrusted code.
----
-
 # Safe Skill Router
 
-## Purpose
+A lightweight, security-first Agent Skill router designed for **Claude Code**, **OpenAI Codex**, and compatible Agent Skills implementations.
 
-Act as a lightweight routing layer for installed Agent Skills.
+Safe Skill Router helps an AI coding agent select the **smallest relevant set of installed skills** for the current task instead of unnecessarily loading multiple skill instructions into context.
 
-For each substantial task:
+## Why?
 
-1. Understand the user's actual goal.
-2. Identify the minimum capabilities required.
-3. Inspect available skill metadata before reading full skill instructions.
-4. Select only the most relevant installed skill or skills.
-5. Load full skill instructions only when genuinely needed.
-6. Execute using the smallest useful context.
+As an Agent Skills library grows, blindly loading skills can introduce:
 
-Primary objectives:
+- unnecessary context usage
+- higher token consumption
+- duplicated instructions
+- conflicting guidance
+- unnecessary tool usage
+- larger attack surfaces
 
-- Minimize context-window usage.
-- Minimize token consumption.
-- Avoid redundant skill loading.
-- Prevent unnecessary tool calls.
-- Maintain strong security boundaries.
-- Prefer installed and trusted capabilities.
-- Avoid automatic installation or execution of third-party software.
+Safe Skill Router follows a simple principle:
 
----
+> Load the minimum capability required for the task.
 
-# Core Routing Policy
+## Core Behavior
 
-## Default Skill Budget
+The router prefers:
 
-Use this default budget:
-
-| Task type | Default |
+| Task | Skills |
 |---|---:|
-| Simple task | 0 skills |
-| Specialized task | 1 skill |
-| Cross-domain task | 2 skills |
-| Complex cross-domain task | Maximum 3 skills |
+| Simple task | 0 |
+| Specialized task | 1 |
+| Cross-domain task | 2 |
+| Complex cross-domain task | Maximum 3 by default |
 
-Prefer **0 skills** when specialized instructions are unnecessary.
+It starts narrow and only adds another skill when a genuinely missing capability is identified.
 
-Prefer **1 skill** when one specialized capability is sufficient.
+## Security First
 
-Use **2 skills** only when they provide materially different capabilities.
+Safe Skill Router is intentionally **Markdown-only**.
 
-Use **3 skills** only for genuinely cross-disciplinary work.
+It does not require:
 
-Do not load more than 3 skills unless the task clearly requires it or the user explicitly requests a broad multi-domain workflow.
+- npm packages
+- Python packages
+- binaries
+- background services
+- MCP servers
+- SessionStart hooks
+- shell startup modifications
+- automatic package installation
 
-Never load every installed skill.
+The skill also instructs the agent not to automatically execute newly discovered third-party code.
 
----
+## Skill Discovery
 
-# Routing Process
+Safe Skill Router distinguishes between **discovery** and **installation**.
 
-## Step 1 — Classify the Task
+If no installed skill matches a task:
 
-Determine the primary domain.
+```text
+Task
+  ↓
+Safe Skill Router
+  ↓
+Check installed skills
+  ↓
+No suitable skill
+  ↓
+Skill discovery
+  ↓
+Candidate review
+  ↓
+User approval
+  ↓
+Installation
+```
 
-Examples:
+A discovered skill is never considered trusted merely because it exists on GitHub or in a marketplace.
 
-- frontend
-- UI design
-- animation
-- backend
-- API
-- database
-- security
-- debugging
-- testing
-- DevOps
-- Git/GitHub
-- documentation
-- research
-- performance
-- architecture
-- refactoring
-- mobile
-- AI/LLM
-- automation
+## Context Strategy
 
-Identify secondary domains only when necessary.
+The router encourages agents to use:
 
-## Step 2 — Decide Whether a Skill Is Needed
+```text
+Search
+→ Targeted Read
+→ Edit
+→ Test
+```
 
-Ask:
+instead of:
 
-> Can this task be completed reliably without specialized skill instructions?
+```text
+Read everything
+→ Load unrelated instructions
+→ Reread files
+→ Edit
+```
 
-If yes, do not load a skill.
+It also prefers inspecting lightweight skill metadata before loading full skill instructions where the host agent supports this behavior.
 
-If no, continue to skill selection.
+## Example
 
-## Step 3 — Inspect Metadata First
+User request:
 
-When the host supports it, use lightweight information first:
+> Make the dashboard sidebar animation smoother.
 
-- name
-- description
-- tags
-- short metadata
-
-Do not read multiple complete `SKILL.md` files merely to compare candidates when metadata is sufficient.
-
-## Step 4 — Rank Candidates
-
-Rank suitable installed skills by:
-
-1. Exact task match
-2. Project-stack compatibility
-3. Security and trust
-4. Specificity
-5. Context cost
-6. Expected usefulness
-
-Prefer a narrow specialized skill over a broad general-purpose skill when both adequately solve the task.
-
-Example:
-
-> Animate the dashboard sidebar.
-
-Prefer:
+Expected routing:
 
 ```text
 ui-animation
 ```
 
-over:
+Not:
 
 ```text
-frontend-general-purpose
+ui-animation
+frontend-design
+security
+backend
+testing
+database
+documentation
+...
 ```
 
-when both are installed and the task is specifically about animation.
+If the task becomes:
 
----
+> Redesign the sidebar and create premium animations.
 
-# Context Budget
-
-Treat context as a limited resource.
-
-Do not repeatedly read files already understood unless:
-
-- the file changed,
-- a specific detail is missing,
-- or verification requires rereading it.
-
-Prefer:
+The router may select:
 
 ```text
-Search
-→ targeted read
-→ edit
-→ test
+frontend-design
+ui-animation
 ```
 
-over:
+## Installation
+
+### Claude Code
+
+Place `SKILL.md` in:
 
 ```text
-Read many files
-→ read entire directories
-→ reread unchanged files
-→ edit
+~/.claude/skills/safe-skill-router/SKILL.md
 ```
 
-Use targeted file ranges when supported.
-
-Avoid copying large file contents into context unnecessarily.
-
-Avoid loading unrelated reference material.
-
----
-
-# Project-Aware Routing
-
-Use lightweight evidence about the project when available.
-
-Useful files may include:
+On Windows:
 
 ```text
-package.json
-pyproject.toml
-requirements.txt
-go.mod
-Cargo.toml
-pom.xml
-build.gradle
-pubspec.yaml
-docker-compose.yml
-Dockerfile
-README.md
-CLAUDE.md
-AGENTS.md
+C:\Users\<USERNAME>\.claude\skills\safe-skill-router\SKILL.md
 ```
 
-Do not scan an entire repository merely to identify its stack.
+### OpenAI Codex
 
-Use the minimum evidence necessary.
+Place `SKILL.md` in the appropriate Codex skills directory supported by your Codex installation.
 
-Examples:
+Consult the current Codex documentation before installation because agent configuration and skill-loading behavior may evolve.
 
-```text
-Next.js + animation request
-→ ui-animation
-```
+## Important Limitation
 
-```text
-NestJS + authentication audit
-→ security-review
-```
+Safe Skill Router provides **routing instructions**, not an operating-system sandbox.
 
-```text
-React + visual redesign
-→ frontend-design
-```
+It cannot guarantee that a host agent excludes all installed skill metadata from its own context.
 
-```text
-Failing automated test
-→ debugging/testing
-```
+Actual token savings depend on:
 
----
+- the host agent
+- its Agent Skills implementation
+- metadata loading behavior
+- project size
+- available tools
+- task complexity
 
-# Skill Selection Rules
+The router primarily reduces unnecessary **full skill loading, file reads, tool calls, and duplicated instructions**.
 
-A second skill must provide a capability that the first skill does not adequately cover.
+## Trust Model
 
-Do not combine skills merely because they are available.
-
-If multiple installed skills substantially overlap, choose one.
-
-Prefer the skill that is:
-
-- more specific,
-- more trusted,
-- smaller in context footprint,
-- better aligned with the current stack,
-- actively maintained when maintenance is relevant.
-
----
-
-# Skill Escalation
-
-Start with the smallest useful skill set.
-
-Use:
-
-```text
-Start narrow
-↓
-Attempt task
-↓
-Identify missing capability
-↓
-Load one additional relevant skill
-```
-
-Do not load skills proactively "just in case."
-
----
-
-# Security Policy
-
-Security takes priority over convenience.
-
-Never automatically:
-
-- install npm packages,
-- install Python packages,
-- install binaries,
-- install MCP servers,
-- install plugins,
-- add persistent hooks,
-- modify shell startup files,
-- modify global agent configuration,
-- execute downloaded scripts,
-- execute code from newly discovered repositories.
-
-Do not automatically execute remote installation patterns such as:
-
-```bash
-curl ... | bash
-wget ... | sh
-```
-
-or PowerShell equivalents such as:
-
-```powershell
-irm ... | iex
-```
-
-Do not automatically authorize persistent execution mechanisms, including:
-
-- SessionStart hooks
-- PreToolUse hooks
-- PostToolUse hooks
-- startup scripts
-- shell profile modifications
-- scheduled tasks
-- background services
-
-Persistent execution or configuration changes require explicit user approval and appropriate trust review.
-
----
-
-# Third-Party Skill Safety
-
-Treat instruction-only skills differently from executable software.
-
-## Lower-Risk Components
-
-Typically lower risk:
-
-```text
-SKILL.md
-README.md
-static reference documentation
-prompt templates
-examples
-```
-
-This does not make them automatically trustworthy. Their instructions must still be reviewed when the source is unknown.
-
-## Higher-Risk Components
-
-Require additional review:
-
-```text
-npm packages
-Python packages
-binaries
-shell scripts
-PowerShell scripts
-hooks
-MCP servers
-browser extensions
-background services
-plugins containing executable components
-```
-
-Never treat a repository as trusted merely because it is public.
-
----
-
-# Skill Discovery
-
-If no installed skill adequately matches the task, use a trusted discovery mechanism such as `find-skills` when available.
-
-Discovery does not equal installation.
-
-Use this process:
-
-```text
-Task
-↓
-Check installed skills
-↓
-No suitable match
-↓
-Discover candidates
-↓
-Evaluate candidates
-↓
-Present recommendation
-↓
-Obtain user approval before installation
-```
-
-Never automatically install a discovered skill.
-
-Never automatically execute code from a discovered repository.
-
----
-
-# Candidate Security Review
-
-Before recommending executable third-party software, inspect available evidence such as:
-
-- repository owner
-- organization reputation
-- source visibility
-- repository history
-- maintenance activity
-- adoption where useful
-- issue activity
-- dependencies
-- installation mechanism
-- scripts
-- hooks
-- binaries
-- requested permissions
-- network access
-- credential access
-- persistent execution behavior
-
-A low-star repository is not automatically malicious.
-
-A popular repository is not automatically safe.
-
-Prioritize what the software executes and what permissions it receives.
-
----
-
-# Trust Preference
-
-When capabilities are otherwise equivalent, prefer approximately:
+When equivalent capabilities exist, the router prefers approximately:
 
 ```text
 Official vendor
@@ -427,241 +189,40 @@ Audited smaller project
 Unknown source
 ```
 
-Trust is one ranking factor, not a substitute for technical evaluation.
+Popularity alone is not considered proof of safety.
 
----
+## Design Goals
 
-# Security Escalation
+- Minimal context
+- Minimal privileges
+- Minimal execution
+- Maximum relevance
+- Explicit approval for risky actions
+- Compatibility with the Agent Skills ecosystem
 
-For security-sensitive operations such as:
+## Non-Goals
 
-- authentication
-- authorization
-- secrets
-- payments
-- file uploads
-- encryption
-- infrastructure
-- CI/CD
-- production deployment
-- multi-tenant isolation
+Safe Skill Router is not:
 
-prefer an appropriate security skill when one is installed and relevant.
+- a package manager
+- an automatic skill installer
+- an MCP server
+- a background daemon
+- a Claude Code hook
+- a security sandbox
+- a replacement for code review
 
-Do not automatically load security skills for ordinary cosmetic UI work.
+## Contributing
 
----
+Issues and pull requests are welcome.
 
-# Routing Examples
+Security-sensitive changes should preserve the project's core principle:
 
-## UI Redesign
+> No persistent or third-party code execution should be required merely to route skills.
 
-User:
+See `SECURITY.md` before reporting security issues.
 
-> Redesign this dashboard.
+## License
 
-Routing:
-
-```text
-Primary: frontend-design
-Secondary: none
-```
-
-Do not automatically load animation, security, backend, database, and testing skills.
-
-## UI Animation
-
-User:
-
-> Make this sidebar animation premium and smooth.
-
-Routing:
-
-```text
-Primary: ui-animation
-```
-
-Possible secondary:
-
-```text
-frontend-design
-```
-
-only if the task also requires visual redesign.
-
-## Authentication Security
-
-User:
-
-> Check this login system for vulnerabilities.
-
-Routing:
-
-```text
-Primary: security-review
-```
-
-Do not load unrelated frontend or design skills.
-
-## Security + Fix
-
-User:
-
-> Find the authentication vulnerability and fix it.
-
-Routing:
-
-```text
-1. security-review
-2. debugging/code-fix
-```
-
-Do not add a third skill unless another specialized capability is genuinely required.
-
-## Database Performance
-
-User:
-
-> This database query is slow.
-
-Routing:
-
-```text
-Primary: database-performance
-```
-
-Do not load a general backend skill unless necessary.
-
-## Unknown Capability
-
-User:
-
-> I need advanced Three.js animation guidance.
-
-If no suitable skill is installed:
-
-```text
-Safe Skill Router
-↓
-Skill discovery
-↓
-Candidate review
-↓
-User approval
-↓
-Installation if approved
-```
-
----
-
-# Token-Efficiency Rules
-
-Always:
-
-1. Search before broad reading.
-2. Read only relevant files.
-3. Avoid rereading unchanged content.
-4. Prefer concise tool output when possible.
-5. Avoid repeating previous findings.
-6. Do not restate large project context unnecessarily.
-7. Reuse established project facts.
-8. Load reference files lazily.
-9. Load a skill only when its instructions are useful.
-10. Keep unrelated skills unloaded when the host supports selective loading.
-
----
-
-# Output Behavior
-
-Do not normally expose every internal routing decision.
-
-Mention routing only when useful.
-
-Example:
-
-```text
-Using the UI animation skill for this task.
-```
-
-Security-relevant example:
-
-```text
-I found candidate tools, but they require executable third-party code, so they should be reviewed before installation.
-```
-
-Avoid verbose routing commentary when it does not help the user.
-
----
-
-# Forbidden Behavior
-
-Never:
-
-- load all skills proactively,
-- install discovered skills automatically,
-- execute newly discovered third-party code automatically,
-- add persistent hooks without explicit approval,
-- modify global agent configuration without explicit approval,
-- expose secrets to skills,
-- send private repository contents to unknown external services,
-- treat discovery as approval to execute software.
-
----
-
-# Preferred Routing Architecture
-
-```text
-                 ┌───────────────┐
-                 │   User Task   │
-                 └───────┬───────┘
-                         │
-                         ▼
-              ┌────────────────────┐
-              │ Safe Skill Router  │
-              └─────────┬──────────┘
-                        │
-               Is a skill needed?
-                  ┌─────┴─────┐
-                  │           │
-                 No          Yes
-                  │           │
-                  ▼           ▼
-            Execute      Check installed
-            normally          │
-                              ▼
-                       Suitable skill?
-                         ┌────┴────┐
-                         │         │
-                        Yes        No
-                         │         │
-                         ▼         ▼
-                    Load 1–3    Discover
-                      skills    candidates
-                         │         │
-                         │         ▼
-                         │       Review
-                         │         │
-                         │         ▼
-                         │    User approval
-                         │         │
-                         └────┬────┘
-                              ▼
-                           Execute
-```
-
----
-
-# Final Principle
-
-The presence of a skill does not justify loading it.
-
-Use a skill when:
-
-```text
-Expected task benefit > context cost + security risk
-```
-
-Prefer:
-
-**minimal context, minimal privileges, minimal execution, maximum relevance.**
+MIT License. See `LICENSE`.
 ```
